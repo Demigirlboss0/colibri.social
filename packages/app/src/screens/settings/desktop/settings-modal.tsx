@@ -96,6 +96,7 @@ export default function SettingsModal(props: ModalAreaProps) {
 	return (
 		<SettingsNavContext.Provider value={nav}>
 			<LargeModalContent
+				motion="fade"
 				title={SETTINGS_PAGES[top()].title}
 				trail={trail()}
 				onBack={pages().length > 1 ? nav.back : undefined}

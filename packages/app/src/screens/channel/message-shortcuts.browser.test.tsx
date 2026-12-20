@@ -96,8 +96,19 @@ it("moves from the composer into history, replies and returns without losing a d
 		() => document.activeElement?.getAttribute("data-message-key") === lastKey,
 	);
 
+	const focused = document.activeElement;
+
 	await userEvent.keyboard("f");
 	await until(() => !!document.querySelector("[data-forward-modal]"));
+	await until(() => !!document.activeElement?.closest("[role=dialog]"));
+	await userEvent.keyboard("{Escape}");
+
+	await until(
+		() =>
+			!document.querySelector("[data-forward-modal]") &&
+			document.activeElement === focused,
+	);
+
 	expect(mainEditor().textContent).toBe("My draft");
 });
 

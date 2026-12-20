@@ -333,7 +333,7 @@ export const createForwardPicker = (options: ForwardPickerOptions = {}) => {
 
 			setOpen(next);
 
-			if (!next) reset();
+			if (!next && !desktop()) reset();
 		};
 
 		const currentTarget = createMemo(() =>
@@ -418,7 +418,7 @@ export const createForwardPicker = (options: ForwardPickerOptions = {}) => {
 			const current = request();
 			const destinations = targets();
 
-			if (!current || !forwardable(value)) return false;
+			if (!open() || !current || !forwardable(value)) return false;
 
 			setSending(true);
 
@@ -445,8 +445,7 @@ export const createForwardPicker = (options: ForwardPickerOptions = {}) => {
 
 			if (isOffline()) {
 				setSending(false);
-				setOpen(false);
-				reset();
+				onOpenChange(false);
 				toast.success("Your forward sends when you're back online");
 
 				void Promise.allSettled(queued).then((late) => {
@@ -473,8 +472,7 @@ export const createForwardPicker = (options: ForwardPickerOptions = {}) => {
 			);
 
 			if (missed.length === 0) {
-				setOpen(false);
-				reset();
+				onOpenChange(false);
 				announceSent(sent);
 
 				return true;
@@ -804,6 +802,7 @@ export const createForwardPicker = (options: ForwardPickerOptions = {}) => {
 				>
 					<ModalContent
 						title="Forward message"
+						motion="fade"
 						closeLabel="Cancel forwarding"
 						onOpenAutoFocus={(event) => {
 							origin =
@@ -817,6 +816,10 @@ export const createForwardPicker = (options: ForwardPickerOptions = {}) => {
 							searchInput.focus();
 						}}
 						onCloseAutoFocus={(event) => {
+							if (open()) return;
+
+							reset();
+
 							if (origin?.isConnected) {
 								event.preventDefault();
 								origin.focus({ preventScroll: true });
