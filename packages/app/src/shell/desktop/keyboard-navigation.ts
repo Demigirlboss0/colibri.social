@@ -1,20 +1,14 @@
-import type { CommunityView, SpaceRef } from "@colibri-social/sdk";
 import { batch, createSignal, onCleanup } from "solid-js";
-import { channelSlug, skeyOf, spaceKey } from "../../data/ids";
-import type { DataStore } from "../../data/store";
 import { openSettings } from "../../native/settings-shortcut";
 import type { DesktopShell } from "./context";
-import {
-	type ConversationTarget,
-	conversationIndex,
-	conversationOrder,
-	mainConversation,
-	readableText,
-} from "./conversation-order";
-import { type DesktopRoute, isCovered } from "./desktop-route";
-
-type Direction = -1 | 1;
-type Filter = "all" | "unread" | "mentions";
+import { mainConversation } from "./conversation-order";
+import type {
+	DesktopNavigation,
+	Destination,
+	Direction,
+	Filter,
+} from "./desktop-navigation";
+import { isCovered } from "./desktop-route";
 
 const CHANNEL_SETTLE_MS = 350;
 
@@ -32,24 +26,11 @@ const blocked = [
 ].join(",");
 
 export const installKeyboardNavigation = (
-	data: DataStore,
 	{ stack, shortcuts, showShortcuts }: DesktopShell,
-	rail: {
-		followChannel: () => void;
-		pendingSpace: () => string | undefined;
-		selectSpace: (
-			target: Pick<CommunityView, "did">,
-			commit?: () => void,
-		) => void;
-	},
+	navigation: DesktopNavigation,
 ) => {
 	// Preview rows without mounting their feeds or marking them read.
-	const [pending, setPending] = createSignal<{
-		origin: DesktopRoute;
-		community: CommunityView;
-		chat: ConversationTarget;
-		threadRef?: SpaceRef;
-	}>();
+	const [pending, setPending] = createSignal<Destination>();
 
 	let timer: number | undefined;
 
@@ -72,138 +53,44 @@ export const installKeyboardNavigation = (
 
 			if (!target || document.querySelector(blocked)) return;
 
-			const { origin, chat, community, threadRef } = target;
-			const switchingSpace = chat.space !== origin.root.space;
+			const { origin, chat } = target;
 
-			// Access can change during the preview or the Space rail animation.
-			const open = () => {
-				const channel = data.space(community).channelBySlug(chat.channel);
-
-				if (!channel || !readableText(channel)) return;
-
-				if (threadRef) {
-					const thread = data.threads.find(threadRef);
-
-					if (!thread || thread.viewer.canRead === false) return;
-				}
-
-				stack.navigator.push(chat);
-
-				if (switchingSpace) rail.followChannel();
-			};
-
-			if (switchingSpace) {
-				rail.selectSpace(community, open);
-			} else if (
+			if (
+				chat.space !== origin.root.space ||
 				chat.kind === "thread" ||
 				mainConversation(origin)?.kind === "thread" ||
 				chat.channel !== origin.chat?.channel
 			) {
-				open();
+				navigation.navigate(target);
 			}
 		});
 	};
 
 	const moveSpace = (direction: Direction) => {
 		cancel();
-
-		const communities = data.communities.value() ?? [];
-
-		const active = rail.pendingSpace() ?? stack.route().root.space;
-		const index = communities.findIndex((item) => spaceKey(item) === active);
-
-		if (index < 0 || communities.length < 2) return;
-
-		const target =
-			communities[
-				(index + direction + communities.length) % communities.length
-			];
-
-		rail.selectSpace(target);
+		navigation.moveSpace(direction);
 	};
 
 	const moveChannel = (direction: Direction, filter: Filter) => {
-		const origin = stack.route();
-		const chat = preview()?.chat ?? mainConversation(origin);
-		const activeSpace = chat?.space ?? origin.root.space;
-		const communities = data.communities.value() ?? [];
-		const current = communities.find((item) => spaceKey(item) === activeSpace);
+		const target = navigation.nextChannel(direction, filter, preview()?.chat);
 
-		if (!current) return;
+		if (!target) return;
 
-		// Keep the current row as the starting point even if it is muted or already read.
-		const scope = filter === "all" ? [current] : communities;
+		window.clearTimeout(timer);
+		setPending(target);
+		timer = window.setTimeout(commit, CHANNEL_SETTLE_MS);
 
-		const rows = scope.flatMap((community) =>
-			conversationOrder(data, data.space(community), origin.pane),
-		);
-
-		const anchor = conversationIndex(rows, chat);
-
-		const start = anchor < 0 && direction === -1 ? rows.length : anchor;
-
-		for (let step = 1; step <= rows.length; step++) {
-			const index = (start + direction * step + rows.length) % rows.length;
-
-			if (index === anchor) break;
-
-			const { space, channel, state } = rows[index];
-			const key = spaceKey(space.community);
-
-			if (!readableText(channel) || state?.thread.viewer.canRead === false) {
-				continue;
-			}
-
-			if (filter !== "all") {
-				if (
-					data.spaceNotifications.isMuted(key) ||
-					data.isMuted(channel.space) ||
-					(state && data.isMuted(state.thread.space))
-				) {
-					continue;
-				}
-
-				const unread = state
-					? { hasUnread: state.unread, mentions: state.mentions }
-					: space.unread(channelSlug(channel));
-
-				if (filter === "mentions" ? !unread.mentions : !unread.hasUnread) {
-					continue;
-				}
-			}
-
-			window.clearTimeout(timer);
-
-			const destination = {
-				space: key,
-				channel: channelSlug(channel),
-				channelType: channel.type,
-			};
-
-			setPending({
-				origin,
-				community: space.community,
-				threadRef: state?.thread.space,
-				chat: state
-					? {
-							kind: "thread",
-							...destination,
-							thread: skeyOf(state.thread.space),
-							presentation: "full",
-						}
-					: { kind: "chat", ...destination },
-			});
-
-			timer = window.setTimeout(commit, CHANNEL_SETTLE_MS);
-
-			if (key === origin.root.space) rail.followChannel();
-
-			return;
+		if (target.chat.space === target.origin.root.space) {
+			navigation.followChannel();
 		}
 	};
 
 	const actions = {
 		"shortcuts.open": showShortcuts,
+		"quickSwitcher.open": () => {
+			cancel();
+			navigation.quickSwitcher.show();
+		},
 		"settings.open": () => openSettings(stack.navigator),
 		"channel.previous": () => moveChannel(-1, "all"),
 		"channel.next": () => moveChannel(1, "all"),
@@ -239,7 +126,9 @@ export const installKeyboardNavigation = (
 		if (document.querySelector(blocked)) return;
 
 		// Keep held shortcuts claimed without restarting the rail animation.
-		shortcuts.dispatch(event, actions, { allowRepeat: !rail.pendingSpace() });
+		shortcuts.dispatch(event, actions, {
+			allowRepeat: !navigation.pendingSpace(),
+		});
 	};
 
 	const onKeyUp = (event: KeyboardEvent) => {

@@ -212,11 +212,15 @@ export const createConversation = (options: ConversationOptions) => {
 	let editor: RichEditorHandle | undefined;
 	let editorFocusRun = 0;
 
+	const dialogOpen = () => {
+		return !!document.querySelector("[role=dialog][data-expanded]");
+	};
+
 	const keepEditorFocus = (frames = 12) => {
 		const run = ++editorFocusRun;
 
 		const step = (left: number) => {
-			if (run !== editorFocusRun || editing()) return;
+			if (run !== editorFocusRun || editing() || dialogOpen()) return;
 
 			const element = editor?.element();
 
@@ -879,12 +883,24 @@ export const createConversation = (options: ConversationOptions) => {
 
 	const focusWhenReady = (frames: number, before: Element | null) => {
 		if (frames <= 0 || !isActive() || modalOpen() || !writable()) return;
-		if (focusMoved(before) || overlayOpen() || focusInOtherPane()) return;
+
+		if (
+			focusMoved(before) ||
+			overlayOpen() ||
+			focusInOtherPane() ||
+			dialogOpen()
+		) {
+			return;
+		}
 
 		const element = editor?.element();
 
 		if (element?.isConnected) {
-			if (!element.contains(document.activeElement)) editor?.focus();
+			// Focus in this frame. A deferred editor command could steal focus
+			// from a dialog opened before the next frame.
+			if (!element.contains(document.activeElement)) {
+				element.focus({ preventScroll: true });
+			}
 
 			return;
 		}

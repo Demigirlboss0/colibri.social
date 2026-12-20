@@ -36,16 +36,20 @@ const CACHE_LIMIT = 4096;
 
 const cache = new Map<string, string>();
 
+export const foldTextUncached = (value: string): string => {
+	return value
+		.normalize("NFKD")
+		.replace(COMBINING_MARKS, "")
+		.replace(EXTENDED_PATTERN, (char) => EXTENDED_LETTERS[char])
+		.toLowerCase();
+};
+
 export const foldText = (value: string): string => {
 	const hit = cache.get(value);
 
 	if (hit !== undefined) return hit;
 
-	const folded = value
-		.normalize("NFKD")
-		.replace(COMBINING_MARKS, "")
-		.replace(EXTENDED_PATTERN, (char) => EXTENDED_LETTERS[char])
-		.toLowerCase();
+	const folded = foldTextUncached(value);
 
 	if (cache.size >= CACHE_LIMIT) cache.clear();
 

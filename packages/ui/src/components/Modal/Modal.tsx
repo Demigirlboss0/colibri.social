@@ -250,10 +250,13 @@ const stopContextMenu = (event: MouseEvent) => {
 	event.stopPropagation();
 };
 
-const Overlay = () => {
+const Overlay = (props: { fade?: boolean }) => {
 	return (
 		<Dialog.Overlay
-			class="overlay-motion fixed inset-0 z-50 bg-overlay"
+			class={cx(
+				"fixed inset-0 z-50 bg-overlay",
+				props.fade ? "dialog-fade" : "overlay-motion",
+			)}
 			onContextMenu={stopContextMenu}
 		/>
 	);
@@ -271,11 +274,12 @@ const WindowChromeStrip = () => {
 };
 
 const surface = [
-	"modal-motion relative flex flex-col overflow-hidden rounded-surface border border-border bg-popover",
+	"relative flex flex-col overflow-hidden rounded-surface border border-border bg-popover",
 	"text-foreground shadow-overlay outline-none origin-center",
 ];
 
 export type ModalContentProps = {
+	motion?: "fade";
 	title: JSX.Element;
 	description?: JSX.Element;
 	footer?: JSX.Element;
@@ -297,6 +301,7 @@ export const ModalContent = (props: ModalContentProps) => {
 const ModalContentBody = (props: ModalContentProps) => {
 	const [local, rest] = splitProps(props, [
 		"title",
+		"motion",
 		"description",
 		"footer",
 		"closeLabel",
@@ -311,7 +316,7 @@ const ModalContentBody = (props: ModalContentProps) => {
 
 	return (
 		<>
-			<Overlay />
+			<Overlay fade={local.motion === "fade"} />
 			<div
 				{...keyboardLiftAttrs}
 				onContextMenu={stopContextMenu}
@@ -324,6 +329,7 @@ const ModalContentBody = (props: ModalContentProps) => {
 					ref={heightTransition}
 					class={cx(
 						surface,
+						local.motion === "fade" ? "dialog-fade" : "modal-motion",
 						"max-h-full w-full gap-4 overflow-x-hidden overflow-y-auto overscroll-contain p-4 *:shrink-0 md:w-[440px]",
 						local.class,
 					)}
@@ -361,6 +367,7 @@ export type ModalTrailItem = {
 };
 
 export type LargeModalContentProps = {
+	motion?: "fade";
 	title: JSX.Element;
 	trail?: ModalTrailItem[];
 	onBack?: () => void;
@@ -383,6 +390,7 @@ export const LargeModalContent = (props: LargeModalContentProps) => {
 const LargeModalContentBody = (props: LargeModalContentProps) => {
 	const [local, rest] = splitProps(props, [
 		"title",
+		"motion",
 		"trail",
 		"onBack",
 		"backLabel",
@@ -399,7 +407,7 @@ const LargeModalContentBody = (props: LargeModalContentProps) => {
 
 	return (
 		<>
-			<Overlay />
+			<Overlay fade={local.motion === "fade"} />
 			<div
 				{...keyboardLiftAttrs}
 				onContextMenu={stopContextMenu}
@@ -411,6 +419,7 @@ const LargeModalContentBody = (props: LargeModalContentProps) => {
 					{...guards}
 					class={cx(
 						surface,
+						local.motion === "fade" ? "dialog-fade" : "modal-motion",
 						"h-full max-h-[800px] w-full max-w-[1200px] flex-row",
 						local.class,
 					)}

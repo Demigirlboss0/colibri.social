@@ -123,6 +123,12 @@ export const shortcutDefinitions = {
 		defaults: [{ key: "Enter" }],
 		repeatable: false,
 	},
+	"quickSwitcher.open": {
+		label: "Open Quick Switcher",
+		group: "General",
+		defaults: [{ key: "k", mod: true }],
+		repeatable: false,
+	},
 	"settings.open": {
 		label: "Open Settings",
 		group: "General",

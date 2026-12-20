@@ -7,6 +7,7 @@ import {
 } from "@colibri-social/ui";
 import { createEffect, on, onCleanup, Show } from "solid-js";
 import { Outlet } from "../../shell/desktop/context";
+import { QuickSwitcher } from "../../shell/desktop/QuickSwitcher";
 import { desktopRailPaddingTop } from "../../shell/desktop/window-chrome";
 import InboxScreen from "../inbox/inbox.screen";
 import { spaces } from "./spaces.contract";
@@ -129,6 +130,9 @@ export default spaces.view({
 	hidden: ["Missing"],
 	render: ({ slots: s, model: m }) => (
 		<>
+			<Show when={m.quickSwitcher}>
+				{(switcher) => <QuickSwitcher {...switcher()} />}
+			</Show>
 			<Outlet name="rail">
 				<SpaceRail
 					platform="desktop"

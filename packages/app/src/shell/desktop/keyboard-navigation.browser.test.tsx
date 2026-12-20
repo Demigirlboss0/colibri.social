@@ -336,6 +336,10 @@ it("opens the shortcut reference with the active bindings and leaves the draft i
 
 	expect(row("Forward the focused message")?.textContent).toBe("Disabled");
 
+	expect(row("Open Quick Switcher")?.textContent).toContain(
+		mac ? "Command + K" : "Ctrl + K",
+	);
+
 	expect(row("Next channel")?.textContent).toContain(
 		`${mac ? "Option" : "Alt"} + Down arrow`,
 	);

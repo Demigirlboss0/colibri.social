@@ -81,6 +81,7 @@ import { handlerWhen } from "../../screen/handler-when";
 import { usePlatform } from "../../screen/platform";
 import { lastViewedSpace } from "../../shell/cold-start";
 import { useOptionalDesktopShell } from "../../shell/desktop/context";
+import { createDesktopNavigation } from "../../shell/desktop/desktop-navigation";
 import { installKeyboardNavigation } from "../../shell/desktop/keyboard-navigation";
 import { DISCOVERY_ENABLED } from "../../shell/features";
 import {
@@ -310,13 +311,18 @@ export const spaces = defineContract({
 			return pendingSpace() ?? community()?.did;
 		};
 
-		const pendingChannel = desktopShell
-			? installKeyboardNavigation(data, desktopShell, {
-					pendingSpace,
-					selectSpace,
-					followChannel: sidebarScroll.followChannel,
-				})
-			: undefined;
+		const navigation =
+			desktopShell &&
+			createDesktopNavigation(data, desktopShell.stack, {
+				pendingSpace,
+				selectSpace,
+				followChannel: sidebarScroll.followChannel,
+			});
+
+		const pendingChannel =
+			desktopShell && navigation
+				? installKeyboardNavigation(desktopShell, navigation)
+				: undefined;
 
 		const reorderSpaces = async (ids: string[]) => {
 			const store = data.preferences;
@@ -947,6 +953,7 @@ export const spaces = defineContract({
 
 		return {
 			data,
+			quickSwitcher: navigation?.quickSwitcher,
 			platform,
 			authorName,
 			headerHandle,

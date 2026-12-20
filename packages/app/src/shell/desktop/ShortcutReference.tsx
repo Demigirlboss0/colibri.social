@@ -177,6 +177,7 @@ export const ShortcutDialog = (props: {
 	return (
 		<Modal open={props.open} onOpenChange={props.onOpenChange} keepKeyboard>
 			<ModalContent
+				motion="fade"
 				title="Keyboard shortcuts"
 				closeLabel="Close keyboard shortcuts"
 				class="md:w-[940px] max-w-full"

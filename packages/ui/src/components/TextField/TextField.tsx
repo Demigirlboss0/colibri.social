@@ -75,6 +75,8 @@ const FieldFrame = (props: {
 };
 
 export type TextFieldProps = FieldBaseProps & {
+	"aria-controls"?: string;
+	"aria-activedescendant"?: string;
 	type?: "text" | "email" | "url" | "password" | "search";
 	leading?: JSX.Element;
 	trailing?: JSX.Element;
@@ -114,6 +116,8 @@ export const TextField = (props: TextFieldProps) => {
 			"maxLength",
 			"ref",
 			"onKeyDown",
+			"aria-controls",
+			"aria-activedescendant",
 			"aria-label",
 		],
 	);
@@ -303,7 +307,7 @@ export const SearchField = (props: SearchFieldProps) => {
 			onKeyDown={(event) => {
 				rest.onKeyDown?.(event);
 
-				if (event.key === "Escape" && value()) {
+				if (!event.defaultPrevented && event.key === "Escape" && value()) {
 					event.preventDefault();
 					clear();
 				}

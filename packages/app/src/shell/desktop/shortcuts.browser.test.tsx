@@ -65,6 +65,7 @@ describe("desktop shortcuts", () => {
 		check("space.next", press("ArrowDown", space));
 		check("channel.previousMention", press("ArrowUp", mention));
 		check("channel.nextMention", press("ArrowDown", mention));
+		check("quickSwitcher.open", press("k", mod));
 		check("settings.open", press(",", mod));
 		check("shortcuts.open", press("/", mod));
 
