@@ -11,6 +11,7 @@ export default thread.view({
 		return (
 			<div
 				data-thread-view="desktop"
+				data-channel-ready={(full && m.revealed()) || undefined}
 				data-presentation={full ? "full" : "split"}
 				class="flex min-h-0 flex-1 flex-col bg-card"
 			>

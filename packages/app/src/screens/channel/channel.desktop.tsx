@@ -21,6 +21,7 @@ export default channel.view({
 		return (
 			<div
 				data-channel-view="desktop"
+				data-channel-ready={m.revealed() || undefined}
 				class="flex min-h-0 flex-1 flex-col bg-card"
 			>
 				<Show when={placement === "pane"}>

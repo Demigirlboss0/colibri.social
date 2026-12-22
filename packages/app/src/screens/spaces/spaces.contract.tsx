@@ -253,6 +253,12 @@ export const spaces = defineContract({
 			if (!current) return undefined;
 
 			if (platform() === "desktop") {
+				const preview = pendingChannel?.();
+
+				if (preview) {
+					return preview.kind === "chat" ? preview.channel : undefined;
+				}
+
 				if (viewedThreadHere()?.presentation === "full") return undefined;
 
 				const chat = stack.mounted().find((layer) => layer.kind === "chat");
@@ -304,12 +310,13 @@ export const spaces = defineContract({
 			return pendingSpace() ?? community()?.did;
 		};
 
-		if (desktopShell) {
-			installKeyboardNavigation(data, desktopShell, {
-				pendingSpace,
-				selectSpace,
-			});
-		}
+		const pendingChannel = desktopShell
+			? installKeyboardNavigation(data, desktopShell, {
+					pendingSpace,
+					selectSpace,
+					followChannel: sidebarScroll.followChannel,
+				})
+			: undefined;
 
 		const reorderSpaces = async (ids: string[]) => {
 			const store = data.preferences;
@@ -525,12 +532,37 @@ export const spaces = defineContract({
 				: undefined;
 		};
 
+		const selectedThread = () => {
+			const pending = pendingChannel?.();
+
+			if (pending) return pending.kind === "thread" ? pending : undefined;
+
+			return viewedThreadHere();
+		};
+
 		const isActiveThread = (channel: ChannelView, thread: SpaceRef) => {
-			const viewed = viewedThreadHere();
+			const viewed = selectedThread();
 
 			return (
 				viewed?.channel === channelSlug(channel) &&
 				viewed.thread === skeyOf(thread)
+			);
+		};
+
+		const activeRow = () => {
+			const thread = selectedThread();
+
+			if (thread?.presentation !== "full") {
+				return space()?.channelBySlug(activeChannel() ?? "")?.space;
+			}
+
+			const channel = space()?.channelBySlug(thread.channel);
+
+			return (
+				channel &&
+				data
+					.cachedThreads(channel.space)
+					?.find((item) => skeyOf(item.space) === thread.thread)?.space
 			);
 		};
 
@@ -969,6 +1001,7 @@ export const spaces = defineContract({
 			space,
 			sidebarScroll,
 			activeChannel,
+			activeRow,
 			selectSpace,
 			railSpace,
 			reorderSpaces,
@@ -1421,6 +1454,7 @@ export const spaces = defineContract({
 											const row = () => {
 												return (
 													<ChannelThreadRow
+														threadId={ref}
 														name={state().thread.name}
 														platform={platform()}
 														private={state().thread.private}

@@ -44,11 +44,146 @@ it("switches from the editor and a focused message, skips voice and preserves dr
 	await userEvent.keyboard(next);
 	await expect.poll(() => location.pathname).toBe(DEV_PATH);
 	await until(() => mainEditor()?.textContent === "keep this");
+	await until(() => !!document.querySelector("[data-channel-thread]"));
+
+	const thread = path("dev/t/spring-tuning/full");
+
+	await userEvent.keyboard(next);
+	await expect.poll(() => location.pathname).toBe(thread);
+
+	expect(
+		document.querySelector("[data-channel-thread][data-active]")?.textContent,
+	).toContain("Spring tuning");
+
+	expect(document.querySelector("[data-channel-row][data-active]")).toBeNull();
 	await userEvent.keyboard(next);
 
 	await expect
 		.poll(() => location.pathname)
 		.toMatch(/\.text\/(mod-room|typing)$/);
+
+	await userEvent.keyboard(previous);
+	await expect.poll(() => location.pathname).toBe(thread);
+	await userEvent.keyboard(previous);
+	await expect.poll(() => location.pathname).toBe(DEV_PATH);
+	await until(() => mainEditor()?.textContent === "keep this");
+});
+
+it("only previews readable threads for all three shortcuts and rechecks access before opening", async () => {
+	const { store } = await mount();
+
+	await until(() => !!document.querySelector("[data-channel-thread]"));
+
+	const find = store.threads.find;
+	let canRead = true;
+
+	vi.spyOn(store.threads, "find").mockImplementation((ref) => {
+		const thread = find(ref);
+
+		return (
+			thread && {
+				...thread,
+				viewer: {
+					...thread.viewer,
+					canRead,
+					hasUnread: true,
+					unreadMentions: 1,
+				},
+			}
+		);
+	});
+
+	const selected = () => {
+		return document.querySelector("[data-channel-thread][data-active]");
+	};
+
+	const move = (modifiers: KeyboardEventInit = {}) => {
+		window.dispatchEvent(
+			new KeyboardEvent("keydown", {
+				key: "ArrowDown",
+				altKey: true,
+				cancelable: true,
+				...modifiers,
+			}),
+		);
+	};
+
+	for (const modifiers of [
+		{},
+		{ shiftKey: true },
+		{ shiftKey: true, ctrlKey: !mac, metaKey: mac },
+	]) {
+		canRead = true;
+		move(modifiers);
+		expect(selected()?.textContent).toContain("Spring tuning");
+		expect(location.pathname).toBe(DEV_PATH);
+
+		canRead = false;
+		window.dispatchEvent(new KeyboardEvent("keyup", { key: "Alt" }));
+		expect(location.pathname).toBe(DEV_PATH);
+
+		move(modifiers);
+		expect(selected()).toBeNull();
+		window.dispatchEvent(new PointerEvent("pointerdown"));
+	}
+});
+
+it("previews rapid steps and reversals without opening skipped conversations", async () => {
+	const { store } = await mount();
+	const viewed = vi.spyOn(store, "setLastChannel");
+
+	const move = (key: string, repeat = false) => {
+		window.dispatchEvent(
+			new KeyboardEvent("keydown", {
+				key,
+				altKey: true,
+				cancelable: true,
+				repeat,
+			}),
+		);
+	};
+
+	const selected = () => {
+		return document.querySelector("[data-channel-row][data-active]")
+			?.textContent;
+	};
+
+	move("ArrowUp");
+	expect(selected()).toContain("design");
+	move("ArrowDown");
+	expect(selected()).toContain("dev");
+	move("ArrowUp");
+	move("ArrowUp", true);
+	expect(selected()).toContain("off-topic");
+	expect(location.pathname).toBe(DEV_PATH);
+	expect(viewed).not.toHaveBeenCalled();
+
+	await expect.poll(() => location.pathname).toBe(path("off-topic"));
+	expect(viewed).toHaveBeenCalledWith(HQ, "off-topic");
+	expect(viewed).not.toHaveBeenCalledWith(HQ, "design");
+});
+
+it("cancels a preview on pointer input and opens on modifier release", async () => {
+	await mount();
+
+	const preview = () => {
+		window.dispatchEvent(
+			new KeyboardEvent("keydown", {
+				key: "ArrowUp",
+				altKey: true,
+				cancelable: true,
+			}),
+		);
+	};
+
+	preview();
+	window.dispatchEvent(new PointerEvent("pointerdown"));
+	window.dispatchEvent(new KeyboardEvent("keyup", { key: "Alt" }));
+	expect(location.pathname).toBe(DEV_PATH);
+
+	preview();
+	window.dispatchEvent(new KeyboardEvent("keyup", { key: "Alt" }));
+	expect(location.pathname).toBe(path("design"));
 });
 
 it("wraps in sidebar order and follows the Space order both ways", async () => {

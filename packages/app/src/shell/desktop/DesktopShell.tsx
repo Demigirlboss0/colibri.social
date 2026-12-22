@@ -11,6 +11,7 @@ import {
 	createSignal,
 	type JSX,
 	lazy,
+	on,
 	onCleanup,
 	onMount,
 	Show,
@@ -41,6 +42,11 @@ import {
 	type OutletName,
 	PlacementContext,
 } from "./context";
+import {
+	conversationIndex,
+	conversationOrder,
+	mainConversation,
+} from "./conversation-order";
 import { Dock } from "./Dock";
 import { isModalLayer } from "./desktop-route";
 import { createDesktopStack } from "./desktop-stack";
@@ -239,6 +245,26 @@ export const DesktopShell = () => {
 		equals: sameValue,
 	});
 
+	const conversation = createMemo(() => mainConversation(route()), undefined, {
+		equals: sameValue,
+	});
+
+	const channelShift = createMemo(
+		on(conversation, (current, previous) => {
+			if (!current || !previous || current.space !== previous.space) return 0;
+
+			const community = data.spaceByKey(current.space);
+
+			if (!community) return 0;
+
+			const rows = conversationOrder(data, data.space(community), route().pane);
+			const from = conversationIndex(rows, previous);
+			const to = conversationIndex(rows, current);
+
+			return from < 0 || to < 0 ? 0 : Math.sign(to - from) * 24;
+		}),
+	);
+
 	const currentPane = createMemo(() => route().pane, undefined, {
 		equals: sameValue,
 	});
@@ -370,7 +396,10 @@ export const DesktopShell = () => {
 
 	const main = (): JSX.Element => {
 		return (
-			<div class="relative flex min-h-0 flex-1 flex-col">
+			<div
+				class="relative flex min-h-0 flex-1 flex-col"
+				style={{ "--channel-shift": `${channelShift()}px` }}
+			>
 				<Show when={route().notFound} keyed>
 					{(missing) => (
 						<NotFoundScreen path={missing.path} platform="desktop" />
